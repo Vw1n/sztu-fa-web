@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../common/TeamLogo';
 import React from 'react';
 import type { Match, MatchEvent } from '../../../types';
 import { getEventSortKey, isShootoutEvent } from '../utils/matchOutcome';
@@ -81,7 +82,7 @@ export const MatchModalEvents: React.FC<MatchModalEventsProps> = ({ match, onPla
                 </div>
                 <div className="timelineEventCard">
                   <div className="eventCardHeader">
-                    <img className="miniTeamLogo" src={team.teamLogo || 'https://picsum.photos/seed/logo/20/20'} alt={team.teamName} />
+                    <TeamLogo className="miniTeamLogo" src={team.teamLogo} name={team.teamName} />
                     <span className="miniTeamName">{team.teamName}</span>
                   </div>
                   <span className="eventDesc"><EventDescription event={event} onPlayerClick={onPlayerClick} /></span>

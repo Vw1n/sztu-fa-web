@@ -1,3 +1,4 @@
+import { TeamLogo } from '../components/common/TeamLogo';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   fetchPredictionMatches,
@@ -99,7 +100,7 @@ const Predictions: React.FC = () => {
           </div>
 
           <div className="loginNotice disabledNotice">
-            <p>🚧 功能暂未开放，预计新生杯正式投入使用，敬请期待！</p>
+            <p>🚧 助威预测暂未开放，当前仅提供赛事浏览。开放时间另行通知。</p>
           </div>
 
           {loading ? (
@@ -133,19 +134,7 @@ const Predictions: React.FC = () => {
 
                     <div className="teamsVsRow">
                       <div className="teamCol home">
-                        {match.homeTeam.teamLogo ? (
-                          <img
-                            src={match.homeTeam.teamLogo}
-                            alt={match.homeTeam.teamName}
-                            className="teamLogo"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        ) : (
-                          <div className="teamLogoPlaceholder">
-                            {match.homeTeam.teamName[0]}
-                          </div>
-                        )}
+                        <TeamLogo src={match.homeTeam.teamLogo} name={match.homeTeam.teamName} className="teamLogo" />
                         <span className="teamName">{match.homeTeam.teamName}</span>
                       </div>
 
@@ -166,24 +155,12 @@ const Predictions: React.FC = () => {
                               ? '比赛中'
                               : isClosed
                                 ? '助威已截止'
-                                : '开放助威中'}
+                                : '暂未开放助威'}
                         </span>
                       </div>
 
                       <div className="teamCol away">
-                        {match.awayTeam.teamLogo ? (
-                          <img
-                            src={match.awayTeam.teamLogo}
-                            alt={match.awayTeam.teamName}
-                            className="teamLogo"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        ) : (
-                          <div className="teamLogoPlaceholder">
-                            {match.awayTeam.teamName[0]}
-                          </div>
-                        )}
+                        <TeamLogo src={match.awayTeam.teamLogo} name={match.awayTeam.teamName} className="teamLogo" />
                         <span className="teamName">{match.awayTeam.teamName}</span>
                       </div>
                     </div>

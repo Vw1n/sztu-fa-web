@@ -24,7 +24,7 @@ const MyPredictions: React.FC = () => {
               <h1 className="comingSoonTitle">我的助威</h1>
               <div className="comingSoonDivider" />
               <p className="comingSoonSubtitle">
-                功能开发中，预计新生杯投入使用
+                功能暂未开放，开放时间另行通知
               </p>
               <div className="comingSoonTagLine">
                 <span className="comingSoonTag">⚽ SZTUFA</span>

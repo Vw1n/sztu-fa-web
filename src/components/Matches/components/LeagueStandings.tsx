@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../common/TeamLogo';
 import React from 'react';
 import { LoadingSpinner, ErrorMessage } from '../../common';
 import type { CupStandings, StandingRow } from '../../../types';
@@ -53,7 +54,7 @@ export const LeagueStandings: React.FC<LeagueStandingsProps> = ({
                             <td><span className={`rankBadge ${rankClass}`}>{index + 1}</span></td>
                             <td>
                               <div className="tableTeamCell">
-                                <img className="tableTeamLogo" src={row.teamLogo || 'https://picsum.photos/seed/team/30/30'} alt={row.teamName} />
+                                <TeamLogo className="tableTeamLogo" src={row.teamLogo} name={row.teamName} />
                                 <span className="tableTeamName">{row.teamName}</span>
                               </div>
                             </td>
@@ -99,7 +100,7 @@ export const LeagueStandings: React.FC<LeagueStandingsProps> = ({
                     <td><span className={`rankBadge ${rankClass}`}>{index + 1}</span></td>
                     <td>
                       <div className="tableTeamCell">
-                        <img className="tableTeamLogo" src={row.teamLogo || 'https://picsum.photos/seed/team/30/30'} alt={row.teamName} />
+                        <TeamLogo className="tableTeamLogo" src={row.teamLogo} name={row.teamName} />
                         <span className="tableTeamName">{row.teamName}</span>
                       </div>
                     </td>

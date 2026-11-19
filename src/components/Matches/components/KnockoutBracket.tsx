@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../common/TeamLogo';
 import React from 'react';
 import { LoadingSpinner } from '../../common';
 import type { Match } from '../../../types';
@@ -109,11 +110,7 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
         </div>
         <div className={`bracketTeamRow ${isHomeWinner ? 'winnerRow' : ''}`}>
           <div className="bracketTeamInfo">
-            {match.homeTeam?.teamLogo ? (
-              <img src={match.homeTeam.teamLogo} alt={match.homeTeam.teamName} className="bracketTeamLogo" />
-            ) : (
-              <span className="bracketLogoPlaceholder">⚽</span>
-            )}
+            <TeamLogo src={match.homeTeam?.teamLogo} name={match.homeTeam?.teamName || '待定'} className="bracketTeamLogo" />
             <span className="bracketTeamName">{match.homeTeam?.teamName || '待定'}</span>
           </div>
           <span className="bracketTeamScore">
@@ -123,11 +120,7 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
         </div>
         <div className={`bracketTeamRow ${isAwayWinner ? 'winnerRow' : ''}`}>
           <div className="bracketTeamInfo">
-            {match.awayTeam?.teamLogo ? (
-              <img src={match.awayTeam.teamLogo} alt={match.awayTeam.teamName} className="bracketTeamLogo" />
-            ) : (
-              <span className="bracketLogoPlaceholder">⚽</span>
-            )}
+            <TeamLogo src={match.awayTeam?.teamLogo} name={match.awayTeam?.teamName || '待定'} className="bracketTeamLogo" />
             <span className="bracketTeamName">{match.awayTeam?.teamName || '待定'}</span>
           </div>
           <span className="bracketTeamScore">
@@ -159,7 +152,7 @@ export const KnockoutBracket: React.FC<KnockoutBracketProps> = ({
       <div className="championCard">
         <div className="championCrown">🏆</div>
         <div className="championTitle">冠军</div>
-        {champion.teamLogo && <img src={champion.teamLogo} alt={champion.teamName} className="championLogo" />}
+        <TeamLogo src={champion.teamLogo} name={champion.teamName} className="championLogo" />
         <div className="championName">{champion.teamName}</div>
       </div>
     );

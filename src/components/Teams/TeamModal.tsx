@@ -1,4 +1,6 @@
 import type { Player, Season, Team } from '../../types';
+import { TeamLogo } from '../common/TeamLogo';
+import { useDialog } from '../common/useDialog';
 import { useResilientImage } from './useResilientImage';
 
 interface TeamModalProps {
@@ -26,32 +28,22 @@ const TeamModal: React.FC<TeamModalProps> = ({
   onPreviewImage,
   onPlayerClick,
 }) => {
-  const logoUrl = team.teamLogo || 'https://picsum.photos/seed/jersey1/100/100';
-  const logo = useResilientImage(logoUrl);
+  const dialog = useDialog(onClose);
+  const homeJersey = useResilientImage(team.homeJersey);
+  const awayJersey = useResilientImage(team.awayJersey);
+  const showHomeJersey = Boolean(team.homeJersey?.trim() && !homeJersey.failed);
+  const showAwayJersey = Boolean(team.awayJersey?.trim() && !awayJersey.failed);
 
   return (
     <div className="teamModalOverlay" onClick={onClose}>
-      <div className="teamModal" onClick={(e) => e.stopPropagation()}>
-        <button className="modalClose" onClick={onClose}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={`${team.teamName}球队详情`} tabIndex={-1} className="teamModal" onClick={(e) => e.stopPropagation()}>
+        <button aria-label="关闭球队详情" className="modalClose" onClick={onClose}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
-        <div className="modalHeader">
-          {logo.failed ? (
-            <div className="modalLogo teamLogoPlaceholder" aria-label={`${team.teamName}暂无可用队徽`}>
-              <span className="teamLogoInitial">{team.teamName.charAt(0)}</span>
-            </div>
-          ) : (
-            <img
-              src={logo.src}
-              alt={team.teamName}
-              className="modalLogo"
-              onError={logo.onError}
-              onClick={() => onPreviewImage(logoUrl)}
-            />
-          )}
+        <div className="modalHeader"><TeamLogo src={team.teamLogo} name={team.teamName} className="modalLogo" />
           <h3 className="modalTitle">{team.teamName}</h3>
         </div>
         <div className="modalContent">
@@ -91,27 +83,12 @@ const TeamModal: React.FC<TeamModalProps> = ({
               <span className="modalInfoValue">{team.awayJerseyColor || '暂无'}</span>
             </div>
           </div>
-          <div className="modalJerseys">
-            <div className="modalJersey">
-              <img
-                src={team.homeJersey || 'https://picsum.photos/seed/jersey2/200/300'}
-                alt="主场球衣"
-                className="jerseyImage"
-                onClick={() => onPreviewImage(team.homeJersey || 'https://picsum.photos/seed/jersey2/200/300')}
-              />
-              <span className="jerseyLabel">主场球衣</span>
+          {(showHomeJersey || showAwayJersey) && (
+            <div className="modalJerseys">
+              {showHomeJersey && <div className="modalJersey"><img src={homeJersey.src} alt="主场球衣" className="jerseyImage" onError={homeJersey.onError} onClick={() => onPreviewImage(homeJersey.src)} /><span className="jerseyLabel">主场球衣</span></div>}
+              {showAwayJersey && <div className="modalJersey"><img src={awayJersey.src} alt="客场球衣" className="jerseyImage" onError={awayJersey.onError} onClick={() => onPreviewImage(awayJersey.src)} /><span className="jerseyLabel">客场球衣</span></div>}
             </div>
-            <div className="modalJersey">
-              <img
-                src={team.awayJersey || 'https://picsum.photos/seed/jersey2/200/300'}
-                alt="客场球衣"
-                className="jerseyImage"
-                onClick={() => onPreviewImage(team.awayJersey || 'https://picsum.photos/seed/jersey2/200/300')}
-              />
-              <span className="jerseyLabel">客场球衣</span>
-            </div>
-          </div>
-
+          )}
           {/* 赛季球员名单 */}
           <div className="modalPlayersSection">
             <div className="modalPlayersHeader">

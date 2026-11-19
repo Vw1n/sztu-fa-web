@@ -923,3 +923,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Keep scaled artwork inside its frame rather than widening tablet pages. */
+.aboutImageWrapper { overflow: hidden; }
+.teamModal .modalTitle { color: var(--text-primary); text-shadow: none; min-width: 0; overflow-wrap: anywhere; }
+.teamModal .modalHeader { padding-right: 56px; }
+.teamModal .modalPlayersHeader { flex-wrap: wrap; gap: 12px; }
+.teamModal .modalSeasonSelect { min-width: 0; max-width: 100%; }
+.teamModal .modalPlayersHeader h4 { flex-shrink: 0; }
+.teamBadge.modalLogo { width: 80px; height: 80px; }
+.teamBadge.teamBannerLogo { width: 64px; height: 64px; }
+.teamBadge.tableTeamLogo { width: 30px; height: 30px; font-size: 12px; }
+.teamBadge.miniTeamLogo { width: 20px; height: 20px; font-size: 10px; }
+.teamBadge.bracketTeamLogo { width: 24px; height: 24px; font-size: 11px; }
+.teamBadge.championLogo { width: 64px; height: 64px; }
+.teamCard:focus-visible { outline: 3px solid var(--primary-color); outline-offset: -3px; }
+@media (max-width: 768px) {
+  .teams .filterControls { flex-wrap: wrap !important; gap: 12px !important; }
+  .teams .filterControls > select { max-width: 100%; min-width: 0; flex: 1 1 190px !important; }
+  .teams .filterControls > button { flex-shrink: 0; }
+}
+@media (max-width: 480px) {
+  .teamBadge.modalLogo { width: 56px; height: 56px; }
+  .teamModal .modalHeader { gap: 12px; }
+  .teamModal .modalTitle { font-size: 1.2rem; }
+  .predictionCenterTab .tabIcon { font-size: .85rem; }
+  .pageContainer .teamsVsRow { gap: 8px; }
+  .pageContainer .teamCol { min-width: 0; }
+  .pageContainer .teamName { overflow-wrap: anywhere; }
+}

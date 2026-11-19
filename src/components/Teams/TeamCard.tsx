@@ -1,6 +1,6 @@
 import type { Team } from '../../types';
 import './TeamCard.css';
-import { useResilientImage } from './useResilientImage';
+import { TeamLogo } from '../common/TeamLogo';
 
 interface TeamCardProps {
   team: Team;
@@ -9,26 +9,21 @@ interface TeamCardProps {
 }
 
 const TeamCard: React.FC<TeamCardProps> = ({ team, isSelected, onClick }) => {
-  const logo = useResilientImage(team.teamLogo);
-  const hasLogo = Boolean(team.teamLogo && !logo.failed);
-
   return (
     <div
       className={`teamCard ${isSelected ? 'selected' : ''}`}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
+      }}
       onClick={onClick}
     >
       {/* 顶部横幅区：参考切尔西样式 — 水印背景 + 左侧文字 + 右侧圆形队徽 */}
       <div className="teamBanner">
-        {/* 半透明水印队徽 */}
-        {hasLogo && (
-          <img
-            src={logo.src}
-            alt=""
-            className="teamBannerWatermark"
-            aria-hidden="true"
-          />
-        )}
-
         <div className="teamBannerContent">
           {/* 左侧队名 */}
           <div className="teamBannerLeft">
@@ -36,21 +31,7 @@ const TeamCard: React.FC<TeamCardProps> = ({ team, isSelected, onClick }) => {
           </div>
 
           {/* 右侧圆形队徽 */}
-          <div className="teamBannerRight">
-            {hasLogo ? (
-              <img
-                src={logo.src}
-                alt={team.teamName}
-                className="teamBannerLogo"
-                loading="lazy"
-                onError={logo.onError}
-              />
-            ) : (
-              <div className="teamBannerLogo teamLogoPlaceholder teamBannerLogoPlaceholder">
-                <span className="teamLogoInitial">{team.teamName.charAt(0)}</span>
-              </div>
-            )}
-          </div>
+          <div className="teamBannerRight"><TeamLogo src={team.teamLogo} name={team.teamName} className="teamBannerLogo" /></div>
         </div>
       </div>
 

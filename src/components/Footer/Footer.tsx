@@ -5,15 +5,14 @@ const Footer: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   const quickLinks = [
-    { label: '协会简介', href: '#about' },
-    { label: '活动动态', href: '#activities' },
-    { label: '球队信息', href: '#teams' },
-    { label: '赛事公告', href: '#matches' },
+    { label: '协会简介', href: '/#about' },
+    { label: '活动动态', href: '/#activities' },
+    { label: '球队信息', href: '/#teams' },
+    { label: '赛事公告', href: '/#matches' },
   ];
 
   const resourceLinks = [
     { label: '招新报名', href: 'https://mp.weixin.qq.com/s?__biz=MzkxMzIzOTQ4MA==&mid=2247489392&idx=1&sn=afe0b2d724f16bcb92a48a33a1a7b62d' },
-    { label: '场地预约', href: '#' },
   ];
 
   const contactItems = [
@@ -105,6 +104,7 @@ const Footer: React.FC = () => {
                   </a>
                 ))}
               </nav>
+              <span className="footerLink" aria-disabled="true">场地预约（暂未开放）</span>
             </div>
           </div>
 

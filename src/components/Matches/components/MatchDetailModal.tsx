@@ -1,3 +1,5 @@
+import { TeamLogo } from '../../common/TeamLogo';
+import { useDialog } from '../../common/useDialog';
 import React from 'react';
 import type { Match } from '../../../types';
 import { formatMatchDate, matchStatusColors, matchStatusLabels } from '../utils/matchPresentation';
@@ -28,12 +30,13 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   selectedMatchForModal: match, detailsLoading, detailsError, modalTab,
   onClose, onRetry, onTabChange, onPlayerClick,
 }) => {
+  const dialog = useDialog(onClose, !!match);
   if (!match) return null;
   const penaltyScore = getPenaltyScore(match);
   return (
     <div className="matchModalOverlay" onClick={onClose}>
-      <div className="matchModal" onClick={(event) => event.stopPropagation()}>
-        <button className="matchModalClose" onClick={onClose}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label="赛事详情" tabIndex={-1} className="matchModal" onClick={(event) => event.stopPropagation()}>
+        <button aria-label="关闭赛事详情" className="matchModalClose" onClick={onClose}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
           </svg>
@@ -46,7 +49,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
         <div className="matchModalBody">
           <div className="matchScoreBoxLarge">
             <div className="modalTeam">
-              <div className="modalTeamLogo"><img src={match.homeTeam.teamLogo || 'https://picsum.photos/seed/matchlogo/100/100'} alt={match.homeTeam.teamName} /></div>
+              <div className="modalTeamLogo"><TeamLogo src={match.homeTeam.teamLogo} name={match.homeTeam.teamName} /></div>
               <span className="modalTeamName" style={{ color: '#000' }}>{match.homeTeam.teamName}</span>
             </div>
             <div className="modalScore" style={{ color: '#000' }}>
@@ -62,7 +65,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
               )}
             </div>
             <div className="modalTeam">
-              <div className="modalTeamLogo"><img src={match.awayTeam.teamLogo || 'https://picsum.photos/seed/matchlogo/100/100'} alt={match.awayTeam.teamName} /></div>
+              <div className="modalTeamLogo"><TeamLogo src={match.awayTeam.teamLogo} name={match.awayTeam.teamName} /></div>
               <span className="modalTeamName" style={{ color: '#000' }}>{match.awayTeam.teamName}</span>
             </div>
           </div>
