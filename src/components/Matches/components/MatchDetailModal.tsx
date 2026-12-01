@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Match } from '../../../types';
+import { MatchActions } from '../../../features/match-share/MatchActions';
 import { formatMatchDate, matchStatusColors, matchStatusLabels } from '../utils/matchPresentation';
 import { MatchModalEvents } from './MatchModalEvents';
 import { MatchModalLineups } from './MatchModalLineups';
@@ -77,6 +78,8 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
               </div>
             )}
           </div>
+
+          <MatchActions key={match.id} matchId={match.id} />
 
           <div className="modalTabContainer" style={{ display: 'flex', borderBottom: '2px solid var(--border-color, #eee)', marginBottom: '20px', gap: '15px' }}>
             <button className={`modalTabButton ${modalTab === 'events' ? 'active' : ''}`} onClick={() => onTabChange('events')} style={tabStyle(modalTab === 'events')}>📝 关键事件</button>

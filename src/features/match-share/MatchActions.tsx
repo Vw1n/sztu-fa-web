@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useHref } from 'react-router-dom';
+import './MatchActions.css';
 
 export function ScheduleLink() {
   return <Link to="/#matches">返回赛程</Link>;
 }
 
-export function MatchActions({ matchId }: { matchId: string }) {
+export function MatchActions({ matchId, children }: { matchId: string; children?: ReactNode }) {
   const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'manual'>('idle');
   const path = useHref(`/matches/${encodeURIComponent(matchId)}`);
   const url = new URL(path, window.location.origin).href;
@@ -31,7 +32,7 @@ export function MatchActions({ matchId }: { matchId: string }) {
         <button type="button" onClick={copyLink} aria-disabled={status === 'copying'}>
           复制比赛链接
         </button>
-        <ScheduleLink />
+        {children}
       </div>
       {status === 'manual' && (
         <input

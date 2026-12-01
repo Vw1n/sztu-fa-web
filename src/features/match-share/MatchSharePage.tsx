@@ -37,7 +37,9 @@ function MatchDetails({ match, matchId }: { match: Match; matchId: string }) {
 
   return <>
     <Scoreboard match={match} />
-    <MatchActions matchId={matchId} />
+    <MatchActions matchId={matchId}>
+      <ScheduleLink />
+    </MatchActions>
     <div className="match-tabs" role="tablist" aria-label="比赛内容" onKeyDown={handleTabKey}>
       {matchTabs.map(tab => (
         <button

@@ -95,30 +95,6 @@
 .match-share .details dt { color: var(--text-muted); font-size: .875rem; font-weight: 600; }
 .match-share .details dd { margin: .1rem 0 0; font-weight: 700; overflow-wrap: anywhere; }
 
-.match-share .match-actions { display: grid; gap: .65rem; margin-bottom: .75rem; }
-.match-share .match-action-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; }
-.match-share .match-action-row [role="status"] { color: var(--text-secondary); font-size: .875rem; }
-.match-share .match-actions button, .match-share .match-actions a, .match-share .match-actions input {
-  min-height: 2.75rem;
-  border: 1px solid var(--border-color);
-  border-radius: .5rem;
-  background: var(--bg-primary);
-  font: inherit;
-}
-.match-share .match-actions button, .match-share .match-actions a {
-  display: inline-flex;
-  align-items: center;
-  padding: .45rem .8rem;
-  color: var(--primary-color);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.match-share .match-actions button:hover, .match-share .match-actions a:hover { border-color: var(--primary-color); }
-.match-share .match-actions button[aria-disabled="true"] { cursor: wait; }
-.match-share .match-actions input { width: 100%; min-width: 0; padding: .45rem .65rem; color: var(--text-primary); }
-
 .match-share .match-tabs { display: flex; gap: .9rem; border-bottom: 2px solid var(--border-color); }
 .match-share .match-tabs button {
   min-height: 2.75rem;

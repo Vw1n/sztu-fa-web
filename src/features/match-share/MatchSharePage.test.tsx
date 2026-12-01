@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App';
 import { BASE_URL } from '../../api/http';
+import Matches from '../../components/Matches/Matches';
 
 vi.mock('../../components/common/MotionEffects', () => ({ default: () => null }));
 
@@ -71,6 +72,42 @@ describe('比赛分享路由', () => {
 
     expect(await screen.findByText('比赛不存在。')).toBeVisible();
     expect(screen.getByRole('link', { name: '返回赛程' })).toHaveAttribute('href', '/#matches');
+  });
+
+  it('从赛程弹窗复制当前比赛，切换比赛后清除上一场的复制状态', async () => {
+    const firstMatch = { ...match, id: 'first match', matchDate: '2026-01-02T09:00:00.000Z' };
+    const nextMatch = { ...firstMatch, id: 'next-match', homeTeam: { teamName: '另一场主队' } };
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async input => {
+      const path = new URL(String(input), window.location.origin).pathname;
+      if (path.endsWith('/seasons')) return Response.json([]);
+      if (path.endsWith('/matches')) return Response.json({ data: [firstMatch, nextMatch], total: 2 });
+      if (path.endsWith('/first%20match')) return Response.json(firstMatch);
+      return Response.json(nextMatch);
+    });
+    const writeText = vi.fn<(text: string) => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('剪贴板不可用'));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(<MemoryRouter initialEntries={['/#matches']}><Matches /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByText('测试主队'));
+    await screen.findByText(/暂无比赛事件记录/);
+    const copy = screen.getByRole('button', { name: '复制比赛链接' });
+    const requestsBeforeCopy = fetchMock.mock.calls.length;
+    fireEvent.click(copy);
+    expect(await screen.findByText('已复制比赛链接')).toBeVisible();
+    expect(writeText).toHaveBeenNthCalledWith(1, new URL('/matches/first%20match', window.location.origin).href);
+    expect(fetchMock).toHaveBeenCalledTimes(requestsBeforeCopy);
+    expect(screen.getByText('赛事回顾')).toBeVisible();
+
+    fireEvent.click(copy.closest('.matchModalOverlay')!);
+    fireEvent.click(screen.getByText('另一场主队'));
+    expect(screen.queryByText('已复制比赛链接')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '复制比赛链接' }));
+    expect(await screen.findByRole('textbox', { name: '比赛链接' })).toHaveValue(
+      new URL('/matches/next-match', window.location.origin).href,
+    );
   });
 
   it('超时后取消请求并允许重试', async () => {
