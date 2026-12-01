@@ -44,6 +44,30 @@ describe('apiFetch in-flight request deduplication', () => {
     expect(globalThis.fetch).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps an abortable match request independent of a shared request for the same match', async () => {
+    const controller = new AbortController();
+    let resolveShared: (response: Response) => void = () => {};
+    globalThis.fetch = vi.fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => {
+        resolveShared = resolve;
+      }))
+      .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+        }));
+
+    const path = '/api/v1/matches/abort-dedupe-test';
+    const shared = apiFetch(path);
+    const abortable = apiFetch(path, { signal: controller.signal });
+    const aborted = expect(abortable).rejects.toMatchObject({ name: 'AbortError' });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    controller.abort();
+    await aborted;
+
+    resolveShared(Response.json({ id: 'abort-dedupe-test' }));
+    await expect((await shared).json()).resolves.toEqual({ id: 'abort-dedupe-test' });
+  });
+
   it('briefly reuses successful public responses after the first request completes', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       new Response(JSON.stringify([{ id: 'news-cache-test' }]), {

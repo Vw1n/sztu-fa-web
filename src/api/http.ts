@@ -49,6 +49,8 @@ async function executeApiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 }
 
 function getDedupeKey(input: RequestInfo | URL, init?: RequestInit): string | null {
+  // 可取消的请求独立发送，避免取消某个页面的请求时中断其他调用方。
+  if (init?.signal) return null;
   const request = typeof Request !== 'undefined' && input instanceof Request ? input : null;
   const method = (init?.method || request?.method || 'GET').toUpperCase();
   if (method !== 'GET') return null;

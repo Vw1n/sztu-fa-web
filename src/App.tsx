@@ -17,6 +17,7 @@ import Verification from './pages/Verification';
 import Predictions from './pages/Predictions';
 import MyPredictions from './pages/MyPredictions';
 import Leaderboard from './pages/Leaderboard';
+import MatchSharePage from './features/match-share/MatchSharePage';
 
 function HomePage() {
   return (
@@ -74,6 +75,7 @@ function App() {
       <MotionEffects />
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/matches/:matchId" element={<MatchSharePage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/verification" element={<Verification />} />
         <Route path="/register" element={<Register />} />

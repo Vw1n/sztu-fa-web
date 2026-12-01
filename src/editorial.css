@@ -642,7 +642,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* 弹窗内容强制使用深色文字，覆盖 .matches 的白色继承 */
 .matchModalOverlay,
 .matchModal,
-.matchModal *,
+.matchModal *:not(:where(.match-action-row > button)),
 .modalScoreNumber,
 .modalScoreSeparator,
 .modalTeamName,
