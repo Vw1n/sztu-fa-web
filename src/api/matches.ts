@@ -29,10 +29,20 @@ export async function fetchMatches(
   return result;
 }
 
-export async function fetchMatchById(id: string): Promise<Match> {
-  const response = await apiFetch(`${BASE_URL}/matches/${id}`);
+export class MatchNotFoundError extends Error {
+  constructor() {
+    super('比赛不存在');
+    this.name = 'MatchNotFoundError';
+  }
+}
+
+export async function fetchMatchById(id: string, signal?: AbortSignal): Promise<Match> {
+  const response = await apiFetch(
+    `${BASE_URL}/matches/${encodeURIComponent(id)}`,
+    signal ? { signal, cache: 'no-store' } : undefined,
+  );
   if (!response.ok) {
-    if (response.status === 404) throw new Error('比赛不存在');
+    if (response.status === 404) throw new MatchNotFoundError();
     throw new Error('获取比赛详情失败');
   }
   const result = await response.json();
