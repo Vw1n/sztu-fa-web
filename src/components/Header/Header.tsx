@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts';
 import { useActiveHomeSection } from '../../hooks/useActiveHomeSection';
@@ -15,10 +15,13 @@ const navItems = [
 
 type HomeSectionId = 'home' | 'about' | 'activities' | 'teams' | 'matches';
 
+const scrollKeys = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+
 const Header: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [forcedSection, setForcedSection] = useState<HomeSectionId | null>(null);
+  const stopAnchorAlignment = useRef<(() => void) | null>(null);
   const location = useLocation();
   const activeHomeSection = useActiveHomeSection();
   const navigate = useNavigate();
@@ -62,73 +65,66 @@ const Header: React.FC = () => {
   useEffect(() => {
     if (location.pathname !== '/' || !location.hash) return;
 
-    const targetId = location.hash.slice(1);
+    const section = document.getElementById(location.hash.slice(1));
+    if (!section) return;
+
+    const header = document.querySelector('header.header');
     let animationFrame = 0;
-    let cancelled = false;
+    const userInput = new AbortController();
 
-    const scrollToTarget = () => {
-      animationFrame = 0;
-      if (cancelled) return;
-
-      const element = document.getElementById(targetId);
-      if (!element) return;
-
-      const headerOffset =
-        document.querySelector('header.header')?.getBoundingClientRect().height ?? 72;
-      const target = element.getBoundingClientRect().top + window.scrollY - headerOffset - 4;
-      window.scrollTo({ top: Math.max(0, target), behavior: 'auto' });
+    const scheduleAlignment = () => {
+      if (userInput.signal.aborted || animationFrame) return;
+      animationFrame = window.requestAnimationFrame(() => {
+        animationFrame = 0;
+        const headerHeight = header?.getBoundingClientRect().height ?? 72;
+        const top = Math.max(0, window.scrollY + section.getBoundingClientRect().top - headerHeight - 4);
+        if (Math.abs(window.scrollY - top) >= 1) {
+          window.scrollTo({ top, behavior: 'instant' });
+        }
+      });
     };
 
-    const scheduleScroll = () => {
-      if (cancelled || animationFrame) return;
-      animationFrame = window.requestAnimationFrame(scrollToTarget);
-    };
-
-    // 跨页面返回首页时，上方异步区块可能在首轮定位后继续变高。
-    // 监听首页布局变化并重新对齐目标，避免最终落到前一个区块。
-    const layoutRoot = document.querySelector('main.main');
+    // 赛程上方的区块可能在首轮滚动结束很久后才加载完。
     const resizeObserver = typeof ResizeObserver === 'undefined'
       ? null
-      : new ResizeObserver(scheduleScroll);
-    if (layoutRoot) resizeObserver?.observe(layoutRoot);
+      : new ResizeObserver(scheduleAlignment);
+    for (let sibling = section.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+      resizeObserver?.observe(sibling);
+    }
+    if (section.parentElement) resizeObserver?.observe(section.parentElement);
+    if (header) resizeObserver?.observe(header);
 
-    const retryTimers = [0, 100, 300, 700, 1500].map((delay) =>
-      window.setTimeout(scheduleScroll, delay),
-    );
-    const stopTimer = window.setTimeout(() => {
-      cancelled = true;
+    const stop = () => {
+      userInput.abort();
       resizeObserver?.disconnect();
-    }, 2200);
-
-    const cancelOnUserInput = () => {
-      cancelled = true;
-      resizeObserver?.disconnect();
-    };
-    window.addEventListener('wheel', cancelOnUserInput, { passive: true, once: true });
-    window.addEventListener('touchstart', cancelOnUserInput, { passive: true, once: true });
-
-    return () => {
-      cancelled = true;
-      resizeObserver?.disconnect();
-      retryTimers.forEach((timer) => window.clearTimeout(timer));
-      window.clearTimeout(stopTimer);
       window.cancelAnimationFrame(animationFrame);
-      window.removeEventListener('wheel', cancelOnUserInput);
-      window.removeEventListener('touchstart', cancelOnUserInput);
+      stopAnchorAlignment.current = null;
     };
-  }, [location.pathname, location.hash]);
+    stopAnchorAlignment.current = stop;
+    const listenerOptions = { signal: userInput.signal, passive: true };
+    window.addEventListener('wheel', stop, listenerOptions);
+    window.addEventListener('touchmove', stop, listenerOptions);
+    window.addEventListener('keydown', (event) => {
+      const target = event.target;
+      if (event.defaultPrevented || !scrollKeys.has(event.key)) return;
+      if (target instanceof HTMLElement) {
+        if (target.isContentEditable || target.closest('input, textarea, select')) return;
+        if (event.key === ' ' && target.closest('button, [role="button"], [role="tab"]')) return;
+      }
+      stop();
+    }, listenerOptions);
+
+    scheduleAlignment();
+    return stop;
+  }, [location.pathname, location.hash, location.key]);
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);
   };
 
-  const getHeaderOffset = useCallback(() => {
-    if (typeof document === 'undefined') return 76;
-    return document.querySelector('header.header')?.getBoundingClientRect().height ?? 72;
-  }, []);
-
   const handleNavClick = (path: string, section: HomeSectionId | null) => {
     setIsMobileMenuOpen(false);
+    stopAnchorAlignment.current?.();
 
     // 首页锚点导航（或者已在首页时点击首页）：自行处理滚动 + 激活
     if (path === '/' && location.pathname === '/') {
@@ -144,7 +140,8 @@ const Header: React.FC = () => {
       const element = document.getElementById(realId);
       if (element) {
         if (section) setForcedSection(section);
-        const offset = getHeaderOffset() + 4;
+        const headerHeight = document.querySelector('header.header')?.getBoundingClientRect().height ?? 72;
+        const offset = headerHeight + 4;
         const target = element.getBoundingClientRect().top + window.scrollY - offset;
         window.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
         // 同步 hash，保持浏览器地址栏正确（但不触发重复 effect）
