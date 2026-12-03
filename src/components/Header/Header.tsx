@@ -69,6 +69,9 @@ const Header: React.FC = () => {
     if (!section) return;
 
     const header = document.querySelector('header.header');
+    const matchId = location.hash === '#matches' ? new URLSearchParams(location.search).get('matchId') : null;
+    const dock = matchId ? document.querySelector('.mobileDock') : null;
+    let matchCard: HTMLElement | null = null;
     let animationFrame = 0;
     const userInput = new AbortController();
 
@@ -76,8 +79,33 @@ const Header: React.FC = () => {
       if (userInput.signal.aborted || animationFrame) return;
       animationFrame = window.requestAnimationFrame(() => {
         animationFrame = 0;
+        if (matchCard && !section.contains(matchCard)) {
+          stop();
+          return;
+        }
+        if (matchId && !matchCard) {
+          matchCard = section.querySelector<HTMLElement>(`[data-schedule-match-id="${CSS.escape(matchId)}"]`);
+          if (matchCard) {
+            resizeObserver?.observe(matchCard);
+            matchCard.addEventListener('transitionend', (event) => {
+              if (event.target === matchCard && event.propertyName === 'transform') scheduleAlignment();
+            }, { signal: userInput.signal });
+            for (let sibling = matchCard.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+              resizeObserver?.observe(sibling);
+            }
+          }
+        }
+
         const headerHeight = header?.getBoundingClientRect().height ?? 72;
-        const top = Math.max(0, window.scrollY + section.getBoundingClientRect().top - headerHeight - 4);
+        const rect = (matchCard ?? section).getBoundingClientRect();
+        let targetTop = rect.top - headerHeight - 4;
+        if (matchCard) {
+          const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+          const dockHeight = dock?.getBoundingClientRect().height ?? 0;
+          const visibleCenter = (headerHeight + viewportHeight - dockHeight) / 2;
+          targetTop = rect.top + rect.height / 2 - visibleCenter;
+        }
+        const top = Math.max(0, window.scrollY + targetTop);
         if (Math.abs(window.scrollY - top) >= 1) {
           window.scrollTo({ top, behavior: 'instant' });
         }
@@ -93,10 +121,13 @@ const Header: React.FC = () => {
     }
     if (section.parentElement) resizeObserver?.observe(section.parentElement);
     if (header) resizeObserver?.observe(header);
+    const matchObserver = matchId ? new MutationObserver(scheduleAlignment) : null;
+    matchObserver?.observe(section, { childList: true, subtree: true });
 
     const stop = () => {
       userInput.abort();
       resizeObserver?.disconnect();
+      matchObserver?.disconnect();
       window.cancelAnimationFrame(animationFrame);
       stopAnchorAlignment.current = null;
     };
@@ -104,6 +135,14 @@ const Header: React.FC = () => {
     const listenerOptions = { signal: userInput.signal, passive: true };
     window.addEventListener('wheel', stop, listenerOptions);
     window.addEventListener('touchmove', stop, listenerOptions);
+    if (matchId) {
+      section.addEventListener('change', stop, listenerOptions);
+      section.addEventListener('click', (event) => {
+        if (event.target instanceof Element &&
+          event.target.closest('.pagination, .matchesTabs, [data-schedule-match-id]')) stop();
+      }, listenerOptions);
+      window.visualViewport?.addEventListener('resize', scheduleAlignment, listenerOptions);
+    }
     window.addEventListener('keydown', (event) => {
       const target = event.target;
       if (event.defaultPrevented || !scrollKeys.has(event.key)) return;
@@ -116,7 +155,7 @@ const Header: React.FC = () => {
 
     scheduleAlignment();
     return stop;
-  }, [location.pathname, location.hash, location.key]);
+  }, [location.pathname, location.hash, location.key, location.search]);
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(!isMobileMenuOpen);

@@ -13,6 +13,7 @@ const match = {
   homeScore: 0,
   awayScore: 0,
   status: 'finished',
+  seasonId: 'previous season',
   lineups: [
     { playerId: 'missing', teamType: 'home', lineupType: 'starting', player: { name: '缺号球员' } },
     { playerId: 'zero', teamType: 'home', lineupType: 'starting', player: { name: '零号球员', jerseyNumber: 0 } },
@@ -45,7 +46,10 @@ describe('比赛分享路由', () => {
     expect(await screen.findByText('暂无比赛事件')).toBeVisible();
     expect(screen.queryByText('比赛结束')).not.toBeInTheDocument();
     expect(screen.getByRole('article', { name: '比赛比分' })).toHaveTextContent('0:0');
-    expect(screen.getByRole('link', { name: '返回赛程' })).toHaveAttribute('href', '/#matches');
+    expect(screen.getByRole('link', { name: '返回赛程' })).toHaveAttribute(
+      'href',
+      '/?matchId=sample+id&seasonId=previous+season#matches',
+    );
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       `${BASE_URL}/matches/sample%20id`,
       { signal: expect.any(AbortSignal), cache: 'no-store' },
