@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
+});
+
 const teams = Array.from({ length: 8 }, (_, index) => ({
   id: `team-${index}`,
   teamName: `球队 ${index + 1}`,
@@ -65,14 +69,15 @@ test('the schedule heading stays aligned when returning from a missing match', a
 const historicalMatch = { ...match, seasonId: 'old-season' };
 const oldSeasonMatches = Array.from({ length: 15 }, (_, index) => ({
   ...historicalMatch,
-  id: index === 12 ? historicalMatch.id : `old-match-${index}`,
+  id: `old-match-${index}`,
 }));
 const activeSeasonMatch = { ...match, id: 'active-match', seasonId: 'active-season' };
 
 async function routeSchedule(
   page: Page,
-  { isListed = true, pendingTeams = Promise.resolve(), pendingMatch = Promise.resolve(), pendingSeasons = Promise.resolve() }: {
+  { isListed = true, matchIndex = 12, pendingTeams = Promise.resolve(), pendingMatch = Promise.resolve(), pendingSeasons = Promise.resolve() }: {
     isListed?: boolean;
+    matchIndex?: number;
     pendingTeams?: Promise<void>;
     pendingMatch?: Promise<void>;
     pendingSeasons?: Promise<void>;
@@ -93,7 +98,10 @@ async function routeSchedule(
       return route.fulfill({ json: { data: teams, total: teams.length } });
     }
     if (pathname.endsWith('/matches')) {
-      const fixtures = oldSeasonMatches.filter(game => isListed || game.id !== historicalMatch.id);
+      const fixtures = oldSeasonMatches.flatMap((game, index) => {
+        if (index !== matchIndex) return [game];
+        return isListed ? [historicalMatch] : [];
+      });
       const seasonId = searchParams.get('seasonId');
       const matches = seasonId === 'old-season' ? fixtures : seasonId ? [activeSeasonMatch] : [activeSeasonMatch, ...fixtures];
       const selectedPage = Number(searchParams.get('page'));
@@ -118,9 +126,43 @@ function matchCenterOffset(page: Page) {
   });
 }
 
+test('returns to page two with one schedule request and displays the same five matches as normal pagination', async ({ page }) => {
+  const scheduleRequests: URLSearchParams[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/v1/matches') scheduleRequests.push(url.searchParams);
+  });
+  await routeSchedule(page, { matchIndex: 8 });
+  await page.goto('/matches/schedule-return');
+  await page.getByRole('link', { name: '返回赛程' }).click();
+  const activePage = page.locator('#matches .paginationNumber.active');
+  await expect(activePage).toHaveText('2');
+  await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+  const cards = page.locator('#matches [data-schedule-match-id]');
+  const readIds = () => cards.evaluateAll(elements => elements.map(card => card.getAttribute('data-schedule-match-id')));
+  const arrived = await readIds();
+  expect(arrived).toEqual(['old-match-5', 'old-match-6', 'old-match-7', 'schedule-return', 'old-match-9']);
+  expect(scheduleRequests.map(params => [params.get('page'), params.get('limit')])).toEqual([['1', '10']]);
+
+  const pagination = page.locator('#matches .pagination');
+  await pagination.getByRole('button', { name: '1', exact: true }).click();
+  await expect(activePage).toHaveText('1');
+  await pagination.getByRole('button', { name: '2', exact: true }).click();
+  await expect(activePage).toHaveText('2');
+  expect(await readIds()).toEqual(arrived);
+  expect(scheduleRequests.map(params => [params.get('page'), params.get('limit')])).toEqual([
+    ['1', '10'], ['1', '5'], ['2', '5'],
+  ]);
+});
+
 test('returns to the old season and centers the match on page three after a late layout change', async ({ page }) => {
   let releaseTeams!: () => void;
   const pendingTeams = new Promise<void>(resolve => { releaseTeams = resolve; });
+  const scheduleRequests: URLSearchParams[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/v1/matches') scheduleRequests.push(url.searchParams);
+  });
   await routeSchedule(page, { pendingTeams });
   try {
     await page.goto('/matches/schedule-return');
@@ -130,6 +172,7 @@ test('returns to the old season and centers the match on page three after a late
     await expect(page.locator('#matches .season-selector-container select')).toHaveValue('old-season');
     await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
     await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+    expect(scheduleRequests.map(params => [params.get('page'), params.get('limit')])).toEqual([['1', '10'], ['3', '5']]);
 
     const teamsSection = page.locator('#teams');
     const initialHeight = await teamsSection.evaluate(section => section.offsetHeight);

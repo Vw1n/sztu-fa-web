@@ -5,10 +5,12 @@ import type { SortOption, StatusFilter } from '../types';
 import { selectUpcomingMatches, sortMatches } from '../utils/matchData';
 
 const pageSize = 5;
+const initialSearchSize = pageSize * 2;
 const pagesPerBatch = 4;
 const searchTimeoutMs = 15_000;
 
-async function findMatchPage(matchId: string, total: number, seasonId: string, signal: AbortSignal) {
+async function findMatchPage(matchId: string, firstPage: number, total: number, seasonId: string, signal: AbortSignal) {
+  if (signal.aborted) return null;
   const search = new AbortController();
   const cancel = () => search.abort();
   signal.addEventListener('abort', cancel, { once: true });
@@ -16,7 +18,7 @@ async function findMatchPage(matchId: string, total: number, seasonId: string, s
 
   try {
     const lastPage = Math.ceil(total / pageSize);
-    for (let start = 2; start <= lastPage && !search.signal.aborted; start += pagesPerBatch) {
+    for (let start = firstPage; start <= lastPage && !search.signal.aborted; start += pagesPerBatch) {
       const pages = Array.from(
         { length: Math.min(pagesPerBatch, lastPage - start + 1) },
         (_, index) => start + index,
@@ -125,28 +127,43 @@ export const useMatchDirectory = (
       try {
         const filteredTeamId = teamFilter === 'all' ? undefined : teamFilter;
         let page = requestedPage;
+        let pageOffset = 0;
+        const size = matchToFind ? initialSearchSize : pageSize;
         let result = await fetchMatches(
-          page, pageSize, filteredTeamId, scheduleSeasonId, statusFilter, matchToFind ? signal : undefined,
+          page, size, filteredTeamId, scheduleSeasonId, statusFilter, matchToFind ? signal : undefined,
         );
         if (signal.aborted) return;
 
-        if (matchToFind && !result.data.some(match => match.id === matchToFind)) {
-          const found = await findMatchPage(matchToFind, result.total, scheduleSeasonId, signal);
-          if (found) {
-            page = found.page;
-            result = found.result;
+        if (matchToFind) {
+          if (result.data.length < Math.min(initialSearchSize, result.total)) {
+            result = await fetchMatches(1, pageSize, filteredTeamId, scheduleSeasonId, statusFilter, signal);
+          }
+
+          const matchIndex = result.data.findIndex(match => match.id === matchToFind);
+          if (matchIndex >= 0) {
+            // Use API order for page boundaries, then apply the UI sort within that page.
+            page = Math.floor(matchIndex / pageSize) + 1;
+            pageOffset = (page - 1) * pageSize;
+          } else {
+            const nextPage = Math.ceil(result.data.length / pageSize) + 1;
+            const found = await findMatchPage(matchToFind, nextPage, result.total, scheduleSeasonId, signal);
+            if (found) {
+              page = found.page;
+              result = found.result;
+            }
           }
         }
 
         if (signal.aborted) return;
+        const pageMatches = result.data.slice(pageOffset, pageOffset + pageSize);
         const foundSeason = matchToFind
-          ? result.data.find(match => match.id === matchToFind)?.seasonId
+          ? pageMatches.find(match => match.id === matchToFind)?.seasonId
           : undefined;
         if (foundSeason && (!scheduleSeasonId || foundSeason === scheduleSeasonId)) {
           setSelectedSeasonId(current => current || foundSeason);
           if (!scheduleSeasonId) return;
         }
-        const sortedMatches = sortMatches(result.data, sortBy);
+        const sortedMatches = sortMatches(pageMatches, sortBy);
         setCurrentPage(page);
         setMatches(sortedMatches);
         setTotal(result.total);
