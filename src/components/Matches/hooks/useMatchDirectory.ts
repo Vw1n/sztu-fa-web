@@ -55,10 +55,11 @@ export const useMatchDirectory = (
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [teamFilter, setTeamFilter] = useState('');
   const [availableTeams, setAvailableTeams] = useState<Team[]>([]);
-  const [seasons, setSeasons] = useState<Season[]>([]);
-  const [seasonsLoaded, setSeasonsLoaded] = useState(false);
+  const [seasons, setSeasons] = useState<Season[] | null>(null);
   const [selectedSeasonId, setSelectedSeasonId] = useState('');
-  const canLoadMatches = enabled && (!matchToFind || seasonsLoaded);
+  // 返回链接里的赛季先用于请求赛程，赛季选择器收到列表后再确认。
+  const pendingSeasonId = initialMatchId && seasons === null ? initialSeasonId : undefined;
+  const scheduleSeasonId = selectedSeasonId || pendingSeasonId || '';
 
   useEffect(() => {
     if (!enabled) return;
@@ -73,9 +74,8 @@ export const useMatchDirectory = (
         const defaultSeason = initialMatchId ? requestedSeason : activeSeason ?? seasonsList[0];
         setSelectedSeasonId(current => current || defaultSeason?.id || '');
       } catch (loadError) {
+        if (active) setSeasons([]);
         console.error('加载初始数据失败:', loadError);
-      } finally {
-        if (active) setSeasonsLoaded(true);
       }
     };
     void loadInitialData();
@@ -115,7 +115,7 @@ export const useMatchDirectory = (
   }, [enabled, selectedSeasonId]);
 
   useEffect(() => {
-    if (!canLoadMatches) return;
+    if (!enabled) return;
     const controller = new AbortController();
     const { signal } = controller;
     setLoading(true);
@@ -126,12 +126,12 @@ export const useMatchDirectory = (
         const filteredTeamId = teamFilter === 'all' ? undefined : teamFilter;
         let page = requestedPage;
         let result = await fetchMatches(
-          page, pageSize, filteredTeamId, selectedSeasonId, statusFilter, matchToFind ? signal : undefined,
+          page, pageSize, filteredTeamId, scheduleSeasonId, statusFilter, matchToFind ? signal : undefined,
         );
         if (signal.aborted) return;
 
         if (matchToFind && !result.data.some(match => match.id === matchToFind)) {
-          const found = await findMatchPage(matchToFind, result.total, selectedSeasonId, signal);
+          const found = await findMatchPage(matchToFind, result.total, scheduleSeasonId, signal);
           if (found) {
             page = found.page;
             result = found.result;
@@ -139,12 +139,12 @@ export const useMatchDirectory = (
         }
 
         if (signal.aborted) return;
-        if (matchToFind && !selectedSeasonId) {
-          const foundSeason = result.data.find(match => match.id === matchToFind)?.seasonId;
-          if (foundSeason) {
-            setSelectedSeasonId(foundSeason);
-            return;
-          }
+        const foundSeason = matchToFind
+          ? result.data.find(match => match.id === matchToFind)?.seasonId
+          : undefined;
+        if (foundSeason && (!scheduleSeasonId || foundSeason === scheduleSeasonId)) {
+          setSelectedSeasonId(current => current || foundSeason);
+          if (!scheduleSeasonId) return;
         }
         const sortedMatches = sortMatches(result.data, sortBy);
         setCurrentPage(page);
@@ -167,7 +167,7 @@ export const useMatchDirectory = (
 
     void load();
     return () => controller.abort();
-  }, [canLoadMatches, requestedPage, statusFilter, teamFilter, sortBy, selectedSeasonId, matchToFind, refresh]);
+  }, [enabled, requestedPage, statusFilter, teamFilter, sortBy, scheduleSeasonId, matchToFind, refresh]);
 
   const changePage = (page: number) => {
     if (page < 1) return;
@@ -188,7 +188,7 @@ export const useMatchDirectory = (
     setSortBy: (sort: SortOption) => { changePage(1); setSortBy(sort); },
     setStatusFilter: (status: StatusFilter) => { changePage(1); setStatusFilter(status); },
     setTeamFilter: (teamId: string) => { changePage(1); setTeamFilter(teamId); },
-    availableTeams, seasons, selectedSeasonId, setSelectedSeasonId: changeSeason,
+    availableTeams, seasons: seasons ?? [], selectedSeasonId, setSelectedSeasonId: changeSeason,
     upcomingMatches: selectUpcomingMatches(matches), changePage,
     reloadMatches: () => setRefresh(value => value + 1),
   };

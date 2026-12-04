@@ -71,16 +71,18 @@ const activeSeasonMatch = { ...match, id: 'active-match', seasonId: 'active-seas
 
 async function routeSchedule(
   page: Page,
-  { isListed = true, pendingTeams = Promise.resolve(), pendingMatch = Promise.resolve() }: {
+  { isListed = true, pendingTeams = Promise.resolve(), pendingMatch = Promise.resolve(), pendingSeasons = Promise.resolve() }: {
     isListed?: boolean;
     pendingTeams?: Promise<void>;
     pendingMatch?: Promise<void>;
+    pendingSeasons?: Promise<void>;
   } = {},
 ) {
   await page.route('**/api/v1/**', async route => {
     const { pathname, searchParams } = new URL(route.request().url());
     if (pathname.endsWith('/matches/schedule-return')) return route.fulfill({ json: historicalMatch });
     if (pathname.endsWith('/seasons')) {
+      await pendingSeasons;
       return route.fulfill({ json: [
         { id: 'active-season', name: '当前赛季', status: 'active' },
         { id: 'old-season', name: '旧赛季', status: 'finished' },
@@ -148,9 +150,47 @@ test('returns to the old season and centers the match on page three after a late
   }
 });
 
+test('centers the match before the season list returns and keeps the loaded page', async ({ page }) => {
+  let releaseSeasons!: () => void;
+  const pendingSeasons = new Promise<void>(resolve => { releaseSeasons = resolve; });
+  const scheduleRequests: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/v1/matches' && url.searchParams.has('page')) {
+      scheduleRequests.push(url.search);
+    }
+  });
+  await routeSchedule(page, { pendingSeasons });
+  try {
+    await page.goto('/matches/schedule-return');
+    await page.getByRole('link', { name: '返回赛程' }).click();
+    const season = page.locator('#matches .season-selector-container select');
+    await expect(season).toHaveCount(0);
+    await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
+    await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+    const before = scheduleRequests.length;
+
+    releaseSeasons();
+    await expect(season).toHaveValue('old-season');
+    await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
+    await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+    expect(scheduleRequests).toHaveLength(before);
+  } finally {
+    releaseSeasons();
+  }
+});
+
 test('resolves the season from the schedule when only the match ID is provided', async ({ page }) => {
   await routeSchedule(page);
   await page.goto('/?matchId=schedule-return#matches');
+  await expect(page.locator('#matches .season-selector-container select')).toHaveValue('old-season');
+  await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
+  await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+});
+
+test('recovers from an outdated season ID in the return link', async ({ page }) => {
+  await routeSchedule(page);
+  await page.goto('/?matchId=schedule-return&seasonId=outdated-season#matches');
   await expect(page.locator('#matches .season-selector-container select')).toHaveValue('old-season');
   await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
   await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
