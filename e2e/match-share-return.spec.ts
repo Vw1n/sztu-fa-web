@@ -73,6 +73,8 @@ const oldSeasonMatches = Array.from({ length: 15 }, (_, index) => ({
 }));
 const activeSeasonMatch = { ...match, id: 'active-match', seasonId: 'active-season' };
 const firstScheduleRequest = /\/api\/v1\/matches\?page=1&limit=10&seasonId=old-season$/;
+const matchDetailRequest = /\/api\/v1\/matches\/schedule-return$/;
+const oldSeasonReturnUrl = '/?matchId=schedule-return&seasonId=old-season#matches';
 
 async function routeSchedule(
   page: Page,
@@ -181,13 +183,18 @@ test('highlights only the centered match for one interval even when the layout c
 
 test('returns to page two with one schedule request and displays the same five matches as normal pagination', async ({ page }) => {
   const scheduleRequests: URLSearchParams[] = [];
+  let detailRequests = 0;
   page.on('request', request => {
     const url = new URL(request.url());
     if (url.pathname === '/api/v1/matches') scheduleRequests.push(url.searchParams);
+    if (matchDetailRequest.test(request.url())) detailRequests++;
   });
   await routeSchedule(page, { matchIndex: 8 });
   await page.goto('/matches/schedule-return');
-  await page.getByRole('link', { name: '返回赛程' }).click();
+  const returnLink = page.getByRole('link', { name: '返回赛程' });
+  await expect(returnLink).toBeVisible();
+  const detailRequestsBeforeReturn = detailRequests;
+  await returnLink.click();
   const activePage = page.locator('#matches .paginationNumber.active');
   await expect(activePage).toHaveText('2');
   await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
@@ -196,6 +203,7 @@ test('returns to page two with one schedule request and displays the same five m
   const arrived = await readIds();
   expect(arrived).toEqual(['old-match-5', 'old-match-6', 'old-match-7', 'schedule-return', 'old-match-9']);
   expect(scheduleRequests.map(params => [params.get('page'), params.get('limit')])).toEqual([['1', '10']]);
+  expect(detailRequests).toBe(detailRequestsBeforeReturn);
 
   const pagination = page.locator('#matches .pagination');
   await pagination.getByRole('button', { name: '1', exact: true }).click();
@@ -377,6 +385,108 @@ test('recovers from an outdated season ID in the return link', async ({ page }) 
   await expect(page.locator('#matches .season-selector-container select')).toHaveValue('old-season');
   await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
   await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+});
+
+test('locates and highlights a moved match when the old season is still valid', async ({ page }) => {
+  const movedMatch = { ...historicalMatch, seasonId: 'active-season' };
+  const activeMatches = [
+    ...oldSeasonMatches.slice(0, 8).map(game => ({ ...game, seasonId: movedMatch.seasonId })),
+    movedMatch,
+  ];
+  let detail = historicalMatch;
+  await routeSchedule(page, { isListed: false });
+  await page.route(matchDetailRequest, route => route.fulfill({ json: detail }));
+  await page.route(
+    url => url.pathname === '/api/v1/matches' && url.searchParams.get('seasonId') === movedMatch.seasonId,
+    route => {
+      const params = new URL(route.request().url()).searchParams;
+      const limit = Number(params.get('limit'));
+      const start = (Number(params.get('page')) - 1) * limit;
+      return route.fulfill({ json: { data: activeMatches.slice(start, start + limit), total: activeMatches.length } });
+    },
+  );
+
+  await page.goto('/matches/schedule-return');
+  const returnLink = page.getByRole('link', { name: '返回赛程' });
+  await expect(returnLink).toHaveAttribute('href', oldSeasonReturnUrl);
+  detail = movedMatch;
+
+  const requests: string[] = [];
+  page.on('request', request => {
+    const { pathname, searchParams } = new URL(request.url());
+    const season = searchParams.get('seasonId');
+    if (pathname === '/api/v1/matches' && season) requests.push(`${season}:${searchParams.get('page')}`);
+    if (matchDetailRequest.test(request.url())) requests.push('detail');
+  });
+  await returnLink.click();
+
+  await expect(page.locator('#matches .season-selector-container select')).toHaveValue('active-season');
+  await expect(page.locator('#matches .paginationNumber.active')).toHaveText('2');
+  await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+  await expect(page.locator('[data-schedule-return-highlight]')).toHaveAttribute('data-schedule-match-id', 'schedule-return');
+  expect(requests).toEqual(['old-season:1', 'old-season:3', 'detail', 'active-season:1']);
+});
+
+for (const { scenario, detail, season, visibleMatches } of [
+  { scenario: 'the match has been deleted', detail: null, season: 'old-season', visibleMatches: 5 },
+  { scenario: 'the season has not changed', detail: historicalMatch, season: 'old-season', visibleMatches: 5 },
+  { scenario: 'the match is missing from its new season', detail: activeSeasonMatch, season: 'active-season', visibleMatches: 1 },
+]) {
+  test(`keeps the schedule available when ${scenario}`, async ({ page }) => {
+    let detailRequests = 0;
+    await routeSchedule(page, { isListed: false });
+    await page.route(matchDetailRequest, route => {
+      detailRequests++;
+      if (!detail) return route.fulfill({ status: 404, json: {} });
+      return route.fulfill({ json: { ...detail, id: historicalMatch.id } });
+    });
+
+    await page.goto(oldSeasonReturnUrl);
+    await expect(page.locator('#matches .season-selector-container select')).toHaveValue(season);
+    await expect(page.locator('#matches .matchCard')).toHaveCount(visibleMatches);
+    await expect(page.locator('[data-schedule-match-id="schedule-return"]')).toHaveCount(0);
+    await expect.poll(() => scheduleOffset(page)).toBeLessThan(5);
+    expect(detailRequests).toBe(1);
+  });
+}
+
+test('keeps the original schedule if a page fails during the match search', async ({ page }) => {
+  let detailRequests = 0;
+  page.on('request', request => {
+    if (matchDetailRequest.test(request.url())) detailRequests++;
+  });
+  await routeSchedule(page, { isListed: false });
+  await page.route(/\/api\/v1\/matches\?page=3&limit=5&seasonId=old-season$/, route => {
+    return route.fulfill({ status: 503, json: {} });
+  });
+
+  await page.goto(oldSeasonReturnUrl);
+  await expect(page.locator('#matches .matchCard')).toHaveCount(5);
+  await expect.poll(() => scheduleOffset(page)).toBeLessThan(5);
+  expect(detailRequests).toBe(0);
+});
+
+test('keeps the original schedule if the extra detail request times out', async ({ page }) => {
+  let releaseDetail!: () => void;
+  const pendingDetail = new Promise<void>(resolve => { releaseDetail = resolve; });
+  await page.clock.install();
+  await routeSchedule(page, { isListed: false });
+  await page.route(matchDetailRequest, async route => {
+    await pendingDetail;
+    return route.fulfill({ json: historicalMatch });
+  });
+
+  try {
+    const requested = page.waitForRequest(matchDetailRequest);
+    await page.goto(oldSeasonReturnUrl);
+    await requested;
+    await page.clock.fastForward(15_100);
+    await expect(page.locator('#matches .matchCard')).toHaveCount(5);
+    await expect(page.locator('#matches .errorMessage')).toHaveCount(0);
+    await expect.poll(() => scheduleOffset(page)).toBeLessThan(5);
+  } finally {
+    releaseDetail();
+  }
 });
 
 test('falls back to the schedule heading if the match is no longer listed', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchMatches, fetchSeasons, fetchTeams } from '../../../api';
+import { fetchMatchById, fetchMatches, fetchSeasons, fetchTeams } from '../../../api';
 import type { Match, PaginatedResponse, Season, Team } from '../../../types';
 import type { SortOption, StatusFilter } from '../types';
 import { selectUpcomingMatches, sortMatches } from '../utils/matchData';
@@ -9,16 +9,24 @@ const initialSearchSize = pageSize * 2;
 const pagesPerBatch = 4;
 const searchTimeoutMs = 15_000;
 
-async function fetchInitialSchedule(seasonId: string, signal: AbortSignal) {
+function startScheduleRequest(parentSignal: AbortSignal) {
   const request = new AbortController();
   const cancel = () => request.abort();
-  signal.addEventListener('abort', cancel, { once: true });
-  let timedOut = false;
-  const timeout = window.setTimeout(() => {
-    timedOut = true;
-    cancel();
-  }, searchTimeoutMs);
+  if (parentSignal.aborted) cancel();
+  else parentSignal.addEventListener('abort', cancel, { once: true });
+  const timeout = window.setTimeout(cancel, searchTimeoutMs);
+  return {
+    signal: request.signal,
+    close: () => {
+      window.clearTimeout(timeout);
+      parentSignal.removeEventListener('abort', cancel);
+      cancel();
+    },
+  };
+}
 
+async function fetchInitialSchedule(seasonId: string, signal: AbortSignal) {
+  const request = startScheduleRequest(signal);
   try {
     const result = await fetchMatches(1, initialSearchSize, undefined, seasonId, undefined, request.signal);
     if (result.data.length < Math.min(initialSearchSize, result.total)) {
@@ -26,20 +34,23 @@ async function fetchInitialSchedule(seasonId: string, signal: AbortSignal) {
     }
     return result;
   } catch (error) {
-    if (timedOut) throw new DOMException('赛程加载超时，请重试', 'TimeoutError');
+    if (request.signal.aborted && !signal.aborted) {
+      throw new DOMException('赛程加载超时，请重试', 'TimeoutError');
+    }
     throw error;
   } finally {
-    window.clearTimeout(timeout);
-    signal.removeEventListener('abort', cancel);
+    request.close();
   }
 }
 
-async function findMatchPage(matchId: string, firstPage: number, total: number, seasonId: string, signal: AbortSignal) {
-  if (signal.aborted) return null;
-  const search = new AbortController();
-  const cancel = () => search.abort();
-  signal.addEventListener('abort', cancel, { once: true });
-  const timeout = window.setTimeout(cancel, searchTimeoutMs);
+type LocatedMatchPage = { page: number; result: PaginatedResponse<Match> };
+type MatchPageSearch = ({ kind: 'found' } & LocatedMatchPage) | { kind: 'missing' | 'incomplete' };
+
+async function findMatchPage(
+  matchId: string, firstPage: number, total: number, seasonId: string, signal: AbortSignal,
+): Promise<MatchPageSearch> {
+  const search = startScheduleRequest(signal);
+  let failedPage = false;
 
   try {
     const lastPage = Math.ceil(total / pageSize);
@@ -48,19 +59,31 @@ async function findMatchPage(matchId: string, firstPage: number, total: number, 
         { length: Math.min(pagesPerBatch, lastPage - start + 1) },
         (_, index) => start + index,
       );
-      const found = await new Promise<{ page: number; result: PaginatedResponse<Match> } | null>(resolve => {
+      const found = await new Promise<LocatedMatchPage | null>(resolve => {
         void Promise.allSettled(pages.map(async page => {
           const result = await fetchMatches(page, pageSize, undefined, seasonId, undefined, search.signal);
           if (result.data.some(match => match.id === matchId)) resolve({ page, result });
-        })).then(() => resolve(null));
+        })).then(results => {
+          failedPage ||= results.some(result => result.status === 'rejected');
+          resolve(null);
+        });
       });
-      if (found) return found;
+      if (found) return { kind: 'found', ...found };
     }
-    return null;
+    return { kind: failedPage || search.signal.aborted ? 'incomplete' : 'missing' };
   } finally {
-    search.abort();
-    window.clearTimeout(timeout);
-    signal.removeEventListener('abort', cancel);
+    search.close();
+  }
+}
+
+async function fetchCurrentMatchSeason(matchId: string, signal: AbortSignal) {
+  const request = startScheduleRequest(signal);
+  try {
+    return (await fetchMatchById(matchId, request.signal))?.seasonId;
+  } catch {
+    return undefined;
+  } finally {
+    request.close();
   }
 }
 
@@ -166,10 +189,18 @@ export const useMatchDirectory = (
             pageOffset = (page - 1) * pageSize;
           } else {
             const nextPage = Math.ceil(result.data.length / pageSize) + 1;
-            const found = await findMatchPage(matchToFind, nextPage, result.total, scheduleSeasonId, signal);
-            if (found) {
-              page = found.page;
-              result = found.result;
+            const search = await findMatchPage(matchToFind, nextPage, result.total, scheduleSeasonId, signal);
+            if (search.kind === 'found') {
+              page = search.page;
+              result = search.result;
+            } else if (search.kind === 'missing' && scheduleSeasonId && scheduleSeasonId === initialSeasonId) {
+              const currentSeasonId = await fetchCurrentMatchSeason(matchToFind, signal);
+              if (signal.aborted) return;
+              if (currentSeasonId && currentSeasonId !== scheduleSeasonId) {
+                controller.abort();
+                setSelectedSeasonId(currentSeasonId);
+                return;
+              }
             }
           }
         }
@@ -208,7 +239,7 @@ export const useMatchDirectory = (
 
     void load();
     return () => controller.abort();
-  }, [enabled, requestedPage, statusFilter, teamFilter, sortBy, scheduleSeasonId, matchToFind, refresh]);
+  }, [enabled, requestedPage, statusFilter, teamFilter, sortBy, scheduleSeasonId, matchToFind, initialSeasonId, refresh]);
 
   const changePage = (page: number) => {
     if (page < 1) return;
