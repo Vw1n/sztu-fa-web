@@ -16,6 +16,8 @@ const navItems = [
 type HomeSectionId = 'home' | 'about' | 'activities' | 'teams' | 'matches';
 
 const scrollKeys = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+const matchHighlightAttribute = 'data-schedule-return-highlight';
+const matchHighlightDurationMs = 2_500;
 
 const Header: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -72,8 +74,23 @@ const Header: React.FC = () => {
     const matchId = location.hash === '#matches' ? new URLSearchParams(location.search).get('matchId') : null;
     const dock = matchId ? document.querySelector('.mobileDock') : null;
     let matchCard: HTMLElement | null = null;
+    let highlightStarted = false;
+    let highlightTimeout: number | undefined;
     let animationFrame = 0;
     const userInput = new AbortController();
+
+    const highlightMatch = (card: HTMLElement, visibleCenter: number) => {
+      if (highlightStarted) return;
+      const rect = card.getBoundingClientRect();
+      const centered = Math.abs(rect.top + rect.height / 2 - visibleCenter) < 8;
+      if (!centered || Number(window.getComputedStyle(card).opacity) < 0.98) return;
+
+      highlightStarted = true;
+      card.setAttribute(matchHighlightAttribute, '');
+      highlightTimeout = window.setTimeout(() => {
+        card.removeAttribute(matchHighlightAttribute);
+      }, matchHighlightDurationMs);
+    };
 
     const scheduleAlignment = () => {
       if (userInput.signal.aborted || animationFrame) return;
@@ -99,16 +116,18 @@ const Header: React.FC = () => {
         const headerHeight = header?.getBoundingClientRect().height ?? 72;
         const rect = (matchCard ?? section).getBoundingClientRect();
         let targetTop = rect.top - headerHeight - 4;
+        let visibleCenter = 0;
         if (matchCard) {
           const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
           const dockHeight = dock?.getBoundingClientRect().height ?? 0;
-          const visibleCenter = (headerHeight + viewportHeight - dockHeight) / 2;
+          visibleCenter = (headerHeight + viewportHeight - dockHeight) / 2;
           targetTop = rect.top + rect.height / 2 - visibleCenter;
         }
         const top = Math.max(0, window.scrollY + targetTop);
         if (Math.abs(window.scrollY - top) >= 1) {
           window.scrollTo({ top, behavior: 'instant' });
         }
+        if (matchCard) highlightMatch(matchCard, visibleCenter);
       });
     };
 
@@ -154,7 +173,11 @@ const Header: React.FC = () => {
     }, listenerOptions);
 
     scheduleAlignment();
-    return stop;
+    return () => {
+      stop();
+      window.clearTimeout(highlightTimeout);
+      matchCard?.removeAttribute(matchHighlightAttribute);
+    };
   }, [location.pathname, location.hash, location.key, location.search]);
 
   const toggleMobileMenu = () => {

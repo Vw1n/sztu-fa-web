@@ -168,6 +168,33 @@
   border-color: var(--primary-light);
 }
 
+.matchCard[data-schedule-match-id] {
+  position: relative;
+}
+
+.matchCard[data-schedule-match-id]::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--primary-color, #1a56db);
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px rgb(26 86 219 / .14), 0 2px 14px rgb(26 86 219 / .18);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease-out;
+}
+
+.matchCard[data-schedule-return-highlight]::after {
+  opacity: 1;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matchCard[data-schedule-match-id]::after {
+    transition: none;
+  }
+}
+
 .matchHeader {
   display: flex;
   align-items: center;

@@ -126,6 +126,45 @@ function matchCenterOffset(page: Page) {
   });
 }
 
+test('highlights only the centered match for one interval even when the layout changes again', async ({ page }) => {
+  let releaseMatch!: () => void;
+  let releaseTeams!: () => void;
+  const pendingMatch = new Promise<void>(resolve => { releaseMatch = resolve; });
+  const pendingTeams = new Promise<void>(resolve => { releaseTeams = resolve; });
+  await page.clock.install();
+  await routeSchedule(page, { matchIndex: 8, pendingMatch, pendingTeams });
+
+  try {
+    await page.goto('/matches/schedule-return');
+    await page.getByRole('link', { name: '返回赛程' }).click();
+    const highlighted = page.locator('[data-schedule-return-highlight]');
+    const matchCard = page.locator('[data-schedule-match-id="schedule-return"]');
+    const ringOpacity = () => matchCard.evaluate(card => getComputedStyle(card, '::after').opacity);
+    await expect.poll(() => scheduleOffset(page)).toBeLessThan(5);
+    await expect(highlighted).toHaveCount(0);
+    await page.clock.fastForward(3000);
+    releaseMatch();
+
+    await expect(highlighted).toHaveCount(1);
+    await expect(highlighted).toHaveAttribute('data-schedule-match-id', 'schedule-return');
+    await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+    await expect.poll(ringOpacity).toBe('1');
+    await page.clock.fastForward(1000);
+    await expect(highlighted).toHaveCount(1);
+
+    await page.clock.fastForward(1500);
+    await expect(highlighted).toHaveCount(0);
+    await expect.poll(ringOpacity).toBe('0');
+    releaseTeams();
+    await expect(page.locator('#teams .teamCard')).toHaveCount(teams.length);
+    await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+    await expect(highlighted).toHaveCount(0);
+  } finally {
+    releaseMatch();
+    releaseTeams();
+  }
+});
+
 test('returns to page two with one schedule request and displays the same five matches as normal pagination', async ({ page }) => {
   const scheduleRequests: URLSearchParams[] = [];
   page.on('request', request => {
@@ -265,6 +304,7 @@ test('does not center a late match after the user has scrolled away', async ({ p
     releaseMatch();
     await expect(page.locator('#matches .paginationNumber.active')).toHaveText('3');
     await expect.poll(() => matchCenterOffset(page)).toBeGreaterThan(200);
+    await expect(page.locator('[data-schedule-return-highlight]')).toHaveCount(0);
     await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), position)).toBeLessThan(5);
   } finally {
     releaseMatch();
