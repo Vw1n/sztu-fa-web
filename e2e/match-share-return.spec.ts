@@ -72,6 +72,7 @@ const oldSeasonMatches = Array.from({ length: 15 }, (_, index) => ({
   id: `old-match-${index}`,
 }));
 const activeSeasonMatch = { ...match, id: 'active-match', seasonId: 'active-season' };
+const firstScheduleRequest = /\/api\/v1\/matches\?page=1&limit=10&seasonId=old-season$/;
 
 async function routeSchedule(
   page: Page,
@@ -205,6 +206,93 @@ test('returns to page two with one schedule request and displays the same five m
   expect(scheduleRequests.map(params => [params.get('page'), params.get('limit')])).toEqual([
     ['1', '10'], ['1', '5'], ['2', '5'],
   ]);
+});
+
+test('offers a retry when the first schedule request times out and still locates the match', async ({ page }) => {
+  let releaseMatch!: () => void;
+  const pendingMatch = new Promise<void>(resolve => { releaseMatch = resolve; });
+  await page.clock.install();
+  await routeSchedule(page, { matchIndex: 8, pendingMatch });
+
+  try {
+    await page.goto('/matches/schedule-return');
+    const requested = page.waitForRequest(firstScheduleRequest);
+    await page.getByRole('link', { name: '返回赛程' }).click();
+    await requested;
+
+    await page.clock.fastForward(15_100);
+    await expect(page.getByText('赛程加载超时，请重试', { exact: true })).toBeVisible();
+    await expect(page.locator('#matches .loadingSpinner')).toHaveCount(0);
+
+    releaseMatch();
+    const retried = page.waitForRequest(firstScheduleRequest);
+    await page.getByRole('button', { name: '重新加载', exact: true }).click();
+    await retried;
+    await expect(page.locator('#matches .paginationNumber.active')).toHaveText('2');
+    await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
+    await expect(page.locator('[data-schedule-return-highlight]')).toHaveAttribute(
+      'data-schedule-match-id', 'schedule-return',
+    );
+  } finally {
+    releaseMatch();
+  }
+});
+
+test('the five-match fallback shares the first request timeout', async ({ page }) => {
+  let releaseInitialBatch!: () => void;
+  let releaseMatch!: () => void;
+  const pendingInitialBatch = new Promise<void>(resolve => { releaseInitialBatch = resolve; });
+  const pendingMatch = new Promise<void>(resolve => { releaseMatch = resolve; });
+  await page.clock.install();
+  await routeSchedule(page, { matchIndex: 2, pendingMatch });
+  await page.route(firstScheduleRequest, async route => {
+    await pendingInitialBatch;
+    return route.fulfill({ json: { data: oldSeasonMatches.slice(0, 5), total: oldSeasonMatches.length } });
+  });
+
+  try {
+    const requested = page.waitForRequest(firstScheduleRequest);
+    await page.goto('/?matchId=schedule-return&seasonId=old-season#matches');
+    await requested;
+    await page.clock.fastForward(10_000);
+    await expect(page.locator('#matches .loadingSpinner')).toBeVisible();
+
+    const fallbackRequested = page.waitForRequest(/\/api\/v1\/matches\?page=1&limit=5&seasonId=old-season$/);
+    releaseInitialBatch();
+    await fallbackRequested;
+    await page.clock.fastForward(5_100);
+    await expect(page.getByText('赛程加载超时，请重试', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '重新加载', exact: true })).toBeVisible();
+  } finally {
+    releaseInitialBatch();
+    releaseMatch();
+  }
+});
+
+test('changing filters cancels the first schedule request without showing a timeout', async ({ page }) => {
+  let releaseMatch!: () => void;
+  const pendingMatch = new Promise<void>(resolve => { releaseMatch = resolve; });
+  await page.clock.install();
+  await routeSchedule(page, { matchIndex: 8, pendingMatch });
+
+  try {
+    const requested = page.waitForRequest(firstScheduleRequest);
+    await page.goto('/?matchId=schedule-return&seasonId=old-season#matches');
+    await requested;
+    await expect(page.locator('#matches .season-selector-container select')).toHaveValue('old-season');
+
+    const cancelled = page.waitForEvent('requestfailed', request => firstScheduleRequest.test(request.url()));
+    const status = page.locator('#matches .filter-item-wrapper').filter({ hasText: '比赛状态' });
+    await status.getByRole('combobox').selectOption('completed');
+    await cancelled;
+    await expect(page.locator('#matches .matchCard')).toHaveCount(5);
+
+    await page.clock.fastForward(15_100);
+    await expect(page.locator('#matches .errorMessage')).toHaveCount(0);
+    await expect(status.getByRole('combobox')).toHaveValue('completed');
+  } finally {
+    releaseMatch();
+  }
 });
 
 test('returns to the old season and centers the match on page three after a late layout change', async ({ page }) => {

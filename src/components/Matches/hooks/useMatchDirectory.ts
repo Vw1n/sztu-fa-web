@@ -9,6 +9,31 @@ const initialSearchSize = pageSize * 2;
 const pagesPerBatch = 4;
 const searchTimeoutMs = 15_000;
 
+async function fetchInitialSchedule(seasonId: string, signal: AbortSignal) {
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  signal.addEventListener('abort', cancel, { once: true });
+  let timedOut = false;
+  const timeout = window.setTimeout(() => {
+    timedOut = true;
+    cancel();
+  }, searchTimeoutMs);
+
+  try {
+    const result = await fetchMatches(1, initialSearchSize, undefined, seasonId, undefined, request.signal);
+    if (result.data.length < Math.min(initialSearchSize, result.total)) {
+      return await fetchMatches(1, pageSize, undefined, seasonId, undefined, request.signal);
+    }
+    return result;
+  } catch (error) {
+    if (timedOut) throw new DOMException('赛程加载超时，请重试', 'TimeoutError');
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
 async function findMatchPage(matchId: string, firstPage: number, total: number, seasonId: string, signal: AbortSignal) {
   if (signal.aborted) return null;
   const search = new AbortController();
@@ -128,17 +153,12 @@ export const useMatchDirectory = (
         const filteredTeamId = teamFilter === 'all' ? undefined : teamFilter;
         let page = requestedPage;
         let pageOffset = 0;
-        const size = matchToFind ? initialSearchSize : pageSize;
-        let result = await fetchMatches(
-          page, size, filteredTeamId, scheduleSeasonId, statusFilter, matchToFind ? signal : undefined,
-        );
+        let result = matchToFind
+          ? await fetchInitialSchedule(scheduleSeasonId, signal)
+          : await fetchMatches(page, pageSize, filteredTeamId, scheduleSeasonId, statusFilter);
         if (signal.aborted) return;
 
         if (matchToFind) {
-          if (result.data.length < Math.min(initialSearchSize, result.total)) {
-            result = await fetchMatches(1, pageSize, filteredTeamId, scheduleSeasonId, statusFilter, signal);
-          }
-
           const matchIndex = result.data.findIndex(match => match.id === matchToFind);
           if (matchIndex >= 0) {
             // Use API order for page boundaries, then apply the UI sort within that page.
@@ -175,6 +195,10 @@ export const useMatchDirectory = (
         });
       } catch (loadError) {
         if (signal.aborted) return;
+        if (loadError instanceof DOMException && loadError.name === 'TimeoutError') {
+          setError(loadError.message);
+          return;
+        }
         setError('加载比赛数据失败');
         console.error('加载比赛数据失败:', loadError);
       } finally {
