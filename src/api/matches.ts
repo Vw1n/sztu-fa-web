@@ -6,11 +6,12 @@ export async function fetchMatches(
   limit: number = 10,
   teamId?: string,
   seasonId?: string,
-  status?: string
+  status?: string,
+  signal?: AbortSignal,
 ): Promise<PaginatedResponse<Match>> {
   let url = `${BASE_URL}/matches?page=${page}&limit=${limit}`;
   if (teamId) url += `&teamId=${teamId}`;
-  if (seasonId) url += `&seasonId=${seasonId}`;
+  if (seasonId) url += `&seasonId=${encodeURIComponent(seasonId)}`;
   if (status && status !== 'all') {
     let backendStatus = status;
     if (status === 'completed') backendStatus = 'finished';
@@ -18,7 +19,7 @@ export async function fetchMatches(
     url += `&status=${backendStatus}`;
   }
 
-  const response = await apiFetch(url);
+  const response = await apiFetch(url, signal ? { signal } : undefined);
   if (!response.ok) {
     throw new Error('获取比赛列表失败');
   }

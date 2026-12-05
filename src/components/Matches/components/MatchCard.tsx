@@ -23,7 +23,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match, onMatchClick, onPla
   const hasAwayLogo = Boolean(match.awayTeam.teamLogo && !awayLogo.failed);
 
   return (
-  <div className="matchCard" onClick={() => onMatchClick(match)}>
+  <div className="matchCard" data-schedule-match-id={match.id} onClick={() => onMatchClick(match)}>
     <div className="matchHeader">
       <span className="matchStatus" style={{ backgroundColor: matchStatusColors[match.status] }}>
         {matchStatusLabels[match.status]}

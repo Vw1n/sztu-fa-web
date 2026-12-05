@@ -20,6 +20,10 @@ import Leaderboard from './pages/Leaderboard';
 import MatchSharePage from './features/match-share/MatchSharePage';
 
 function HomePage() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const matchId = location.hash === '#matches' ? params.get('matchId') : null;
+
   return (
     <div className="app">
       <Header />
@@ -28,7 +32,11 @@ function HomePage() {
         <About />
         <Activities />
         <Teams />
-        <Matches />
+        <Matches
+          key={matchId ? location.key : 'schedule'}
+          initialMatchId={matchId}
+          initialSeasonId={matchId ? params.get('seasonId') : null}
+        />
       </main>
       <Footer />
       <MobileDock />

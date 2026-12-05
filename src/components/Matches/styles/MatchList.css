@@ -168,6 +168,57 @@
   border-color: var(--primary-light);
 }
 
+.matchCard[data-schedule-match-id] {
+  position: relative;
+}
+
+.matchCard[data-schedule-match-id]::before,
+.matchCard[data-schedule-match-id]::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.matchCard[data-schedule-match-id]::after {
+  border: 3px solid var(--primary-color, #1a56db);
+  box-shadow: 0 0 0 3px rgb(26 86 219 / .22), 0 0 18px rgb(26 86 219 / .38);
+  transition: opacity 250ms ease-out;
+}
+
+.matchCard[data-schedule-return-highlight]::before {
+  animation: schedule-return-halo 1100ms ease-out 2;
+}
+
+.matchCard[data-schedule-return-highlight]::after {
+  opacity: 1;
+  transition: none;
+}
+
+@keyframes schedule-return-halo {
+  from {
+    box-shadow: 0 0 0 2px rgb(26 86 219 / .8), 0 0 12px 4px rgb(26 86 219 / .45);
+    opacity: .95;
+  }
+
+  to {
+    box-shadow: 0 0 5px 16px rgb(26 86 219 / .3), 0 0 26px 11px rgb(26 86 219 / .16);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matchCard[data-schedule-return-highlight]::before {
+    animation: none;
+  }
+
+  .matchCard[data-schedule-match-id]::after {
+    transition: none;
+  }
+}
+
 .matchHeader {
   display: flex;
   align-items: center;
