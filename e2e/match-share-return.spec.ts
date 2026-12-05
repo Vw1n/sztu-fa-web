@@ -134,6 +134,7 @@ test('highlights only the centered match for one interval even when the layout c
   let releaseTeams!: () => void;
   const pendingMatch = new Promise<void>(resolve => { releaseMatch = resolve; });
   const pendingTeams = new Promise<void>(resolve => { releaseTeams = resolve; });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await routeSchedule(page, { matchIndex: 8, pendingMatch, pendingTeams });
 
@@ -158,12 +159,9 @@ test('highlights only the centered match for one interval even when the layout c
         ringWidth: getComputedStyle(card, '::after').borderTopWidth,
         animation: halo.animationName,
         pulses: halo.animationIterationCount,
-        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       };
     });
-    expect(highlight.ringWidth).toBe('3px');
-    expect(highlight.animation).toBe(highlight.reducedMotion ? 'none' : 'schedule-return-halo');
-    if (!highlight.reducedMotion) expect(highlight.pulses).toBe('2');
+    expect(highlight).toEqual({ ringWidth: '3px', animation: 'schedule-return-halo', pulses: '2' });
     await page.clock.fastForward(1000);
     await expect(highlighted).toHaveCount(1);
 
@@ -179,6 +177,30 @@ test('highlights only the centered match for one interval even when the layout c
     releaseMatch();
     releaseTeams();
   }
+});
+
+test('keeps a static outline while reduced motion is enabled', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await routeSchedule(page, { matchIndex: 8 });
+  await page.goto(oldSeasonReturnUrl);
+
+  const card = page.locator('[data-schedule-match-id="schedule-return"]');
+  await expect(card).toHaveAttribute('data-schedule-return-highlight', '');
+  const styles = await card.evaluate(element => {
+    const outline = getComputedStyle(element, '::after');
+    return {
+      ringWidth: outline.borderTopWidth,
+      ringOpacity: outline.opacity,
+      transition: outline.transitionProperty,
+      animation: getComputedStyle(element, '::before').animationName,
+    };
+  });
+  expect(styles).toEqual({ ringWidth: '3px', ringOpacity: '1', transition: 'none', animation: 'none' });
+
+  await page.clock.fastForward(2500);
+  await expect(card).not.toHaveAttribute('data-schedule-return-highlight', '');
+  expect(await card.evaluate(element => getComputedStyle(element, '::after').opacity)).toBe('0');
 });
 
 test('returns to page two with one schedule request and displays the same five matches as normal pagination', async ({ page }) => {
