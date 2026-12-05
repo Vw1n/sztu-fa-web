@@ -149,12 +149,25 @@ test('highlights only the centered match for one interval even when the layout c
     await expect(highlighted).toHaveAttribute('data-schedule-match-id', 'schedule-return');
     await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
     await expect.poll(ringOpacity).toBe('1');
+    const highlight = await matchCard.evaluate(card => {
+      const halo = getComputedStyle(card, '::before');
+      return {
+        ringWidth: getComputedStyle(card, '::after').borderTopWidth,
+        animation: halo.animationName,
+        pulses: halo.animationIterationCount,
+        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      };
+    });
+    expect(highlight.ringWidth).toBe('3px');
+    expect(highlight.animation).toBe(highlight.reducedMotion ? 'none' : 'schedule-return-halo');
+    if (!highlight.reducedMotion) expect(highlight.pulses).toBe('2');
     await page.clock.fastForward(1000);
     await expect(highlighted).toHaveCount(1);
 
     await page.clock.fastForward(1500);
     await expect(highlighted).toHaveCount(0);
     await expect.poll(ringOpacity).toBe('0');
+    expect(await matchCard.evaluate(card => getComputedStyle(card, '::before').animationName)).toBe('none');
     releaseTeams();
     await expect(page.locator('#teams .teamCard')).toHaveCount(teams.length);
     await expect.poll(() => matchCenterOffset(page)).toBeLessThan(8);
