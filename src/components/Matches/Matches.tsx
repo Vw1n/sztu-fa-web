@@ -12,9 +12,14 @@ import { usePlayerCareer } from '../../hooks/usePlayerCareer';
 import { useSectionActivation } from '../../hooks/useSectionActivation';
 import { SectionHeader, SeasonSelector } from '../common';
 
-const Matches: React.FC = () => {
+interface MatchesProps {
+  initialMatchId?: string | null;
+  initialSeasonId?: string | null;
+}
+
+const Matches: React.FC<MatchesProps> = ({ initialMatchId, initialSeasonId }) => {
   const section = useSectionActivation<HTMLElement>();
-  const directory = useMatchDirectory(section.isActive);
+  const directory = useMatchDirectory(section.isActive, initialMatchId, initialSeasonId);
   const competition = useSeasonCompetition(directory.selectedSeasonId, section.isActive);
   const matchDetails = useMatchDetails();
   const career = usePlayerCareer();
@@ -62,8 +67,9 @@ const Matches: React.FC = () => {
               <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)' }}>📅 选择赛季:</span>
               <SeasonSelector
                 seasons={directory.seasons}
-                selectedSeasonId={directory.selectedSeasonId}
-                onChange={directory.setSelectedSeasonId}
+                selectedSeasonId={directory.selectedSeasonId || 'all'}
+                includeAllOption={Boolean(initialMatchId && !directory.selectedSeasonId)}
+                onChange={seasonId => directory.setSelectedSeasonId(seasonId === 'all' ? '' : seasonId)}
               />
             </div>
           )}

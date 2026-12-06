@@ -2,8 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { Link, useHref } from 'react-router-dom';
 import './MatchActions.css';
 
-export function ScheduleLink() {
-  return <Link to="/#matches">返回赛程</Link>;
+export function ScheduleLink({ matchId, seasonId }: { matchId?: string; seasonId?: string | null }) {
+  const params = new URLSearchParams();
+  if (matchId) params.set('matchId', matchId);
+  if (matchId && seasonId) params.set('seasonId', seasonId);
+  const search = params.toString();
+  return <Link to={{ pathname: '/', search: search ? `?${search}` : '', hash: '#matches' }}>返回赛程</Link>;
 }
 
 export function MatchActions({ matchId, children }: { matchId: string; children?: ReactNode }) {
