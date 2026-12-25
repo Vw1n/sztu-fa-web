@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../common/TeamLogo';
 import React from 'react';
 import type { Match } from '../../../types';
 import type { BracketModel } from './bracket.types';
@@ -19,15 +20,7 @@ export const ChampionCard: React.FC<{
     <div className="championCard">
       <div className="championCrown">🏆</div>
       <div className="championTitle">冠军</div>
-      {champion.teamLogo && (
-        <img
-          src={champion.teamLogo}
-          alt={champion.teamName}
-          className="championLogo"
-          loading="lazy"
-          decoding="async"
-        />
-      )}
+      <TeamLogo src={champion.teamLogo} name={champion.teamName} className="championLogo" />
       <div className="championName">{champion.teamName}</div>
     </div>
   );

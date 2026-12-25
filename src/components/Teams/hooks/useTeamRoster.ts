@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchSeasons, fetchTeamPlayersBySeason } from '../../../api';
 import type { Player, Season, Team } from '../../../types';
 
-export const useTeamRoster = (selectedTeam: Team | null) => {
+export const useTeamRoster = (selectedTeam: Team | null, preferredSeasonId?: string) => {
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [selectedSeasonId, setSelectedSeasonId] = useState('');
   const [displayPlayers, setDisplayPlayers] = useState<Player[]>([]);
@@ -31,14 +31,15 @@ export const useTeamRoster = (selectedTeam: Team | null) => {
         const activeSeason =
           filtered.find((season) => season.status === 'active' && teamSeasonIds.includes(season.id)) ||
           filtered.find((season) => season.status === 'active');
-        setSelectedSeasonId(activeSeason?.id || filtered[0]?.id || '');
+        const preferredSeason = filtered.find((season) => season.id === preferredSeasonId);
+        setSelectedSeasonId(preferredSeason?.id || activeSeason?.id || filtered[0]?.id || '');
       } catch (loadError) {
         console.error('获取赛季列表失败:', loadError);
       }
     };
     void loadSeasons();
     return () => { active = false; };
-  }, [selectedTeam]);
+  }, [selectedTeam, preferredSeasonId]);
 
   useEffect(() => {
     if (!selectedTeam || !selectedSeasonId) {

@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../../components/common/TeamLogo';
 /**
  * PredictionMatchSummary — 单场助威摘要卡
  *
@@ -53,19 +54,7 @@ export const PredictionMatchSummary: React.FC<PredictionMatchSummaryProps> = ({
       {/* 中部：两队 VS + 比分/状态 */}
       <div className="teamsVsRow">
         <div className="teamCol home">
-          {match.homeTeam.teamLogo ? (
-            <img
-              src={match.homeTeam.teamLogo}
-              alt={match.homeTeam.teamName}
-              className="teamLogo"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <div className="teamLogoPlaceholder">
-              {match.homeTeam.teamName[0]}
-            </div>
-          )}
+          <TeamLogo src={match.homeTeam.teamLogo} name={match.homeTeam.teamName} className="teamLogo" />
           <span className="teamName">{match.homeTeam.teamName}</span>
         </div>
 
@@ -83,19 +72,7 @@ export const PredictionMatchSummary: React.FC<PredictionMatchSummaryProps> = ({
         </div>
 
         <div className="teamCol away">
-          {match.awayTeam.teamLogo ? (
-            <img
-              src={match.awayTeam.teamLogo}
-              alt={match.awayTeam.teamName}
-              className="teamLogo"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <div className="teamLogoPlaceholder">
-              {match.awayTeam.teamName[0]}
-            </div>
-          )}
+          <TeamLogo src={match.awayTeam.teamLogo} name={match.awayTeam.teamName} className="teamLogo" />
           <span className="teamName">{match.awayTeam.teamName}</span>
         </div>
       </div>

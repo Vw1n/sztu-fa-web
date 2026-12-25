@@ -16,7 +16,7 @@ const Teams: React.FC = () => {
   const career = usePlayerCareer();
   const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const roster = useTeamRoster(selectedTeam);
+  const roster = useTeamRoster(selectedTeam, directory.globalSeasonId);
 
   return (
     <section ref={section.ref} className="teams" id="teams">

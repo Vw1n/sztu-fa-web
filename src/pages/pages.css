@@ -228,7 +228,7 @@
 /* 竞猜卡片列表网格 */
 .matchCardsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: var(--spacing-lg);
 }
 

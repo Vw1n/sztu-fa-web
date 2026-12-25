@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../common/TeamLogo';
 import React, { useState, useEffect } from 'react';
 import { LoadingSpinner, ErrorMessage } from '../../common';
 
@@ -136,7 +137,7 @@ export const ScorerBoard: React.FC<ScorerBoardProps> = ({
                         <td>{row.jerseyNumber}号</td>
                         <td>
                           <div className="tableTeamCell">
-                            <img className="tableTeamLogo" src={row.teamLogo || 'https://picsum.photos/seed/team/30/30'} alt={row.teamName} />
+                            <TeamLogo className="tableTeamLogo" src={row.teamLogo} name={row.teamName} />
                             <span className="tableTeamName">{row.teamName}</span>
                           </div>
                         </td>
@@ -213,7 +214,7 @@ export const ScorerBoard: React.FC<ScorerBoardProps> = ({
                         <td>{row.jerseyNumber}号</td>
                         <td>
                           <div className="tableTeamCell">
-                            <img className="tableTeamLogo" src={row.teamLogo || 'https://picsum.photos/seed/team/30/30'} alt={row.teamName} />
+                            <TeamLogo className="tableTeamLogo" src={row.teamLogo} name={row.teamName} />
                             <span className="tableTeamName">{row.teamName}</span>
                           </div>
                         </td>

@@ -1,3 +1,4 @@
+import { TeamLogo } from '../../common/TeamLogo';
 import React from 'react';
 import type { Match } from '../../../types';
 import type { BracketRoundKey, BracketSide } from './bracket.types';
@@ -97,17 +98,7 @@ export const BracketMatchCard: React.FC<BracketMatchCardProps> = ({
       </div>
       <div className={`bracketTeamRow ${isHomeWinner ? 'winnerRow' : ''}`}>
         <div className="bracketTeamInfo">
-          {match.homeTeam?.teamLogo ? (
-            <img
-              src={match.homeTeam.teamLogo}
-              alt={match.homeTeam.teamName}
-              className="bracketTeamLogo"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <span className="bracketLogoPlaceholder">⚽</span>
-          )}
+          <TeamLogo src={match.homeTeam?.teamLogo} name={match.homeTeam?.teamName || '待定'} className="bracketTeamLogo" />
           <span className="bracketTeamName">
             {match.homeTeam?.teamName || '待定'}
           </span>
@@ -121,17 +112,7 @@ export const BracketMatchCard: React.FC<BracketMatchCardProps> = ({
       </div>
       <div className={`bracketTeamRow ${isAwayWinner ? 'winnerRow' : ''}`}>
         <div className="bracketTeamInfo">
-          {match.awayTeam?.teamLogo ? (
-            <img
-              src={match.awayTeam.teamLogo}
-              alt={match.awayTeam.teamName}
-              className="bracketTeamLogo"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <span className="bracketLogoPlaceholder">⚽</span>
-          )}
+          <TeamLogo src={match.awayTeam?.teamLogo} name={match.awayTeam?.teamName || '待定'} className="bracketTeamLogo" />
           <span className="bracketTeamName">
             {match.awayTeam?.teamName || '待定'}
           </span>
