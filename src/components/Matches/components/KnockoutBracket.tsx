@@ -1,4 +1,3 @@
-import { TeamLogo } from '../../common/TeamLogo';
 import React from 'react';
 import { LoadingSpinner } from '../../common';
 import type { Match } from '../../../types';
